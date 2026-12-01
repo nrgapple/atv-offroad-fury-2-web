@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { UsageAnalytics, analyticsAllowed, dataPoint, normalizeEvent, statsOptOut } from './analytics.js';
+import { UsageAnalytics, analyticsAllowed, dataPoint, gaEvent, normalizeEvent, statsOptOut } from './analytics.js';
 
 test('events keep only enumerated fields and bounded numbers', () => {
   assert.equal(normalizeEvent({ name: 'unknown' }), null);
@@ -67,4 +67,18 @@ test('?stats=off opts this device out until ?stats=on', () => {
   const blocked = { navigator: {}, location: { hostname: 'furyremastered.com', protocol: 'https:', search: '?stats=off' }, get localStorage() { throw new Error('SecurityError'); } };
   assert.equal(analyticsAllowed(blocked), true);
   assert.equal(statsOptOut({ location: { search: '?stats=off' } }), false);
+});
+
+test('gameplay events mirror to Google Analytics with GA-safe names', () => {
+  const sent = [], ga = [];
+  const usage = new UsageAnalytics({ send: e => sent.push(e), enabled: true, context: { device: 'touch' }, ga: e => ga.push(e) });
+  usage.track('session_start', { entry: 'menu', junk: 'x' });
+  assert.deepEqual(ga, [{ name: 'session_start', device: 'touch', entry: 'menu' }]);
+  assert.equal(sent.length, 1);
+  globalThis.dataLayer = [];
+  gaEvent(ga[0]);
+  assert.deepEqual(Array.from(globalThis.dataLayer[0]), ['event', 'game_session', { device: 'touch', entry: 'menu' }]);
+  delete globalThis.dataLayer;
+  const off = new UsageAnalytics({ send: () => {}, enabled: true, context: {} });
+  assert.equal(off.ga, null);
 });

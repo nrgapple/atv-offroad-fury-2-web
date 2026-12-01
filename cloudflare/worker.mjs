@@ -1,5 +1,5 @@
 import { secureResponse } from './security.mjs';
-import { usageEvent, webAnalyticsEnabled, withWebAnalytics } from './analytics.mjs';
+import { googleAnalyticsId, usageEvent, webAnalyticsEnabled, withWebAnalytics } from './analytics.mjs';
 import { cloudSaveRequest, isCloudSavePath } from './cloudsave.mjs';
 import { boardRequest, isBoardPath } from './boards.mjs';
 import { ghostRequest, isGhostPath } from './ghosts.mjs';
@@ -142,7 +142,7 @@ async function route(request, env) {
 }
 
 export default {
-  async fetch(request, env) { return secureResponse(await withWebAnalytics(await route(request, env), request, env), request, { webAnalytics: webAnalyticsEnabled(env) }); },
+  async fetch(request, env) { return secureResponse(await withWebAnalytics(await route(request, env), request, env), request, { webAnalytics: webAnalyticsEnabled(env), googleAnalytics: Boolean(googleAnalyticsId(env)) }); },
   // The five-minute cron (wrangler.jsonc triggers): game server health, the public stats rollup, then the
   // weekly challenge's percentiles.
   scheduled(controller, env, ctx) {

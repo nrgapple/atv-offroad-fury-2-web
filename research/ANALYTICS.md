@@ -1,9 +1,10 @@
 # Usage analytics
 
-Fury Remastered has two layers of anonymous, cookie-free analytics on Cloudflare.
+Fury Remastered has two layers of anonymous, cookie-free analytics on Cloudflare, plus Google Analytics 4 for acquisition, retention and audience reports.
 
 | Layer | What it answers | Where to look |
 | --- | --- | --- |
+| Google Analytics 4 (`GA_MEASUREMENT_ID`) | Users, new vs returning, retention cohorts, traffic sources and campaigns, landing pages, engagement time, devices, browsers, regions, outbound clicks and downloads, plus the gameplay events below as GA events | analytics.google.com, or the GA Data API (the analytics MCP server) |
 | Workers Analytics Engine (`fury_usage`) | How people play: sessions, single player vs multiplayer, Freeride vs Race, venues, vehicles, riding time, race results, load times and load failures | `python3 tools/analytics_report.py`, or SQL in the Cloudflare API |
 | Cloudflare Web Analytics (optional) | Page views for the landing page, game and dev log; referrers; countries; browsers; Core Web Vitals | Dashboard → Analytics & Logs → Web Analytics |
 
@@ -58,6 +59,17 @@ Missing fields are `''` or `0`. Analytics Engine may sample at high volume, so w
 2. Run `CLOUDFLARE_ANALYTICS_TOKEN=… python3 tools/analytics_report.py --days 7`. Use `--json` for raw rows or `--sql` to print the queries.
 
 The report covers daily activity, sessions by device and entry, rides by mode, riding minutes by venue, top vehicles, race finishes, load failures, online lobby size, countries and releases. Data appears a minute or two after events are written. Analytics Engine keeps data for three months.
+
+## Google Analytics 4
+
+The property is **Fury Remastered** (`properties/566333482`, measurement ID `G-20H6T7D5GJ`) in the historic-borders GA account; the `analytics-mcp` service account is an Editor on it, so the analytics MCP server and `tools/ga_setup.py --token-file` (a token from `gcloud auth print-access-token --scopes=https://www.googleapis.com/auth/analytics.edit` for that service account) both work without a browser sign-in. Google blocks gcloud's default OAuth client for Analytics scopes.
+
+With `GA_MEASUREMENT_ID` (a public `G-…` ID) in `wrangler.jsonc` `vars`, the Worker adds `<script type="module" src="/ga.js" data-ga-id="G-…">` to the head of every HTML page and allows `https://www.googletagmanager.com`, `https://*.google-analytics.com` and `https://*.analytics.google.com` in the CSP. Without it, the HTML and CSP stay unchanged.
+
+- `web/ga.js` loads gtag.js only when `analyticsAllowed()` passes, so automated browsers, Do Not Track, Global Privacy Control, `?stats=off` devices and local hosts send nothing to Google either. Unlike the Cloudflare layers, GA4 sets its own first-party `_ga` cookies and Google receives the visitor's IP address for its own (truncated) geolocation. The owner's `ANALYTICS_EXCLUDED_IPS` applies only to the Worker; use `?stats=off` on test devices.
+- Enhanced measurement collects page views, scrolls, outbound clicks and file downloads. `ga.js` also reports outbound link clicks, release downloads and `app_installed`, and sets the user properties `device_kind` and `display_mode`.
+- `UsageAnalytics.track` mirrors each validated gameplay event to GA with the same enumerated fields (`gaEvent` in `web/analytics.js`). GA reserves `session_start`, so the game-open event is named `game_session` there.
+- `python3 tools/ga_setup.py` creates or updates the property through the Admin API: the web stream, event dimensions (`entry`, `mode`, `activity`, `map`, `vehicle`, `quad`, `device`, `display`), user dimensions, metrics (`seconds`, `place`, `field`, `laps`, `cpu`, `players`), the key events `ride_start`, `race_finish` and `app_installed`, enhanced measurement and 14-month retention. It needs an OAuth token with the `analytics.edit` scope (`gcloud auth application-default login --scopes=https://www.googleapis.com/auth/analytics.edit,https://www.googleapis.com/auth/cloud-platform`).
 
 ## Enabling Cloudflare Web Analytics
 

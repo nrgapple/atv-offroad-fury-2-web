@@ -65,6 +65,24 @@ test('web analytics beacon and CSP origins appear only with a valid site token',
   assert.equal(await script.text(), 'code');
 });
 
+test('Google Analytics loader and CSP origins appear only with a valid measurement ID', async () => {
+  const html = '<!doctype html><html><head><title>x</title></head><body><p>Game</p></body></html>';
+  const assets = { fetch: async () => new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', ETag: '"x"' } }) };
+  const off = await worker.fetch(new Request(`${ORIGIN}/play.html`), { ASSETS: assets, GA_MEASUREMENT_ID: '"><script>' });
+  assert.equal(await off.text(), html);
+  assert.doesNotMatch(off.headers.get('Content-Security-Policy'), /googletagmanager/);
+  const on = await worker.fetch(new Request(`${ORIGIN}/play.html`), { ASSETS: assets, GA_MEASUREMENT_ID: 'G-ABC123XYZ9' });
+  assert.match(await on.text(), /<script type="module" src="\/ga\.js" data-ga-id="G-ABC123XYZ9"><\/script>\n<\/head>/);
+  assert.equal(on.headers.get('ETag'), null);
+  const csp = on.headers.get('Content-Security-Policy');
+  assert.match(csp, /script-src 'self' 'wasm-unsafe-eval' https:\/\/www\.googletagmanager\.com;/);
+  assert.match(csp, /connect-src [^;]*https:\/\/\*\.google-analytics\.com https:\/\/\*\.analytics\.google\.com/);
+  assert.match(csp, /img-src 'self' blob: data: https:\/\/\*\.google-analytics\.com/);
+  const both = await worker.fetch(new Request(`${ORIGIN}/play.html`), { ASSETS: assets, GA_MEASUREMENT_ID: 'G-ABC123XYZ9', WEB_ANALYTICS_TOKEN: '0123456789abcdef0123456789abcdef' });
+  const text = await both.text();
+  assert.match(text, /data-ga-id/); assert.match(text, /cloudflareinsights/);
+});
+
 test('excluded addresses drop events silently; others are written', async () => {
   const { excludedAddress } = await import('./analytics.mjs');
   const list = '192.0.2.44, 198.51.100.0/24, 2001:db8:aa:bb::/64, ::ffff:203.0.113.0/120, bogus, 10.0.0.0/33';

@@ -23,7 +23,8 @@
     "GAME_ORIGIN": "https://furyremastered.com",
     "GAME_ORIGINS": "https://furyremastered.com,https://atv-offroad-fury-2.champtoday.workers.dev",
     "CANONICAL_ORIGIN": "https://furyremastered.com",
-    "GAME_SERVER_URL": "https://mp.furyremastered.com"
+    "GAME_SERVER_URL": "https://mp.furyremastered.com",
+    "GA_MEASUREMENT_ID": "G-20H6T7D5GJ"
   },
   "triggers": {
     "crons": [
