@@ -71,6 +71,28 @@ export function deviceContext(scope = globalThis) {
   };
 }
 
+// Google Analytics 4 runs beside the Cloudflare counters when the Worker's
+// GA_MEASUREMENT_ID is set: it injects <script type="module" src="ga.js"
+// data-ga-id="G-..."> into each page's head (cloudflare/analytics.mjs), and
+// ga.js loads gtag.js under the same analyticsAllowed rules. Gameplay events
+// are mirrored as GA events with the same enumerated fields.
+export const GA_ID = /^G-[A-Z0-9]{4,16}$/;
+export function gaMeasurementId(scope = globalThis) {
+  const id = scope.document?.querySelector?.('script[data-ga-id]')?.dataset?.gaId ?? '';
+  return GA_ID.test(id) ? id : '';
+}
+// GA reserves session_start for its own sessions.
+export const GA_EVENT_NAMES = Object.freeze({ session_start: 'game_session' });
+export function gtag() {
+  const layer = globalThis.dataLayer = globalThis.dataLayer || [];
+  // gtag.js reads queued Arguments objects, not arrays.
+  layer.push(arguments); // eslint-disable-line prefer-rest-params
+}
+export function gaEvent(event) {
+  const { name, ...params } = event;
+  gtag('event', GA_EVENT_NAMES[name] ?? name, params);
+}
+
 function beacon(event) {
   const body = JSON.stringify(event);
   try {
@@ -80,14 +102,16 @@ function beacon(event) {
 }
 
 export class UsageAnalytics {
-  constructor({ send = beacon, clock = () => performance.now(), enabled = analyticsAllowed(), context = enabled ? deviceContext() : {} } = {}) {
-    Object.assign(this, { send, clock, enabled, base: context });
+  constructor({ send = beacon, clock = () => performance.now(), enabled = analyticsAllowed(), context = enabled ? deviceContext() : {}, ga = enabled && gaMeasurementId() ? gaEvent : null } = {}) {
+    Object.assign(this, { send, clock, enabled, base: context, ga });
     this.ride = null; this.active = false; this.visible = globalThis.document?.hidden !== true; this.since = null; this.seconds = 0;
   }
   track(name, fields = {}) {
     if (!this.enabled) return;
     const event = normalizeEvent({ ...this.base, ...fields, name });
-    if (event) this.send(event);
+    if (!event) return;
+    this.send(event);
+    try { this.ga?.(event); } catch { /* Analytics never affects play. */ }
   }
   // details (load seconds) describe only the start event, not later riding time.
   rideStarted(ride, details = {}) { this.report(1); this.ride = ride; this.since = null; this.seconds = 0; this.accrue(); this.track('ride_start', { ...ride, ...details }); }

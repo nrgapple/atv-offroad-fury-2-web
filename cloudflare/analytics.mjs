@@ -1,7 +1,7 @@
 // Anonymous gameplay events for Workers Analytics Engine. Never stores IPs,
 // identifiers or request text; the IP keys only the in-memory rate limiter
 // and the excluded-address check.
-import { MAX_EVENT_BYTES, dataPoint, normalizeEvent } from '../web/analytics.js';
+import { GA_ID, MAX_EVENT_BYTES, dataPoint, normalizeEvent } from '../web/analytics.js';
 
 const accepted = () => new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
 
@@ -83,11 +83,23 @@ export async function usageEvent(request, env, allowed) {
 const SITE_TOKEN = /^[a-f0-9]{32}$/;
 export const webAnalyticsEnabled = env => SITE_TOKEN.test(env?.WEB_ANALYTICS_TOKEN ?? '');
 
+// Google Analytics 4 (research/ANALYTICS.md) is opt-in through the public
+// GA_MEASUREMENT_ID; web/ga.js then loads gtag.js and the CSP widens.
+export const googleAnalyticsId = env => (GA_ID.test(env?.GA_MEASUREMENT_ID ?? '') ? env.GA_MEASUREMENT_ID : '');
+
 export async function withWebAnalytics(response, request, env) {
-  if (!webAnalyticsEnabled(env) || request.method !== 'GET' || response.status !== 200 || !(response.headers.get('Content-Type') ?? '').startsWith('text/html')) return response;
-  const html = await response.text();
+  const beacon = webAnalyticsEnabled(env), ga = googleAnalyticsId(env);
+  if (!(beacon || ga) || request.method !== 'GET' || response.status !== 200 || !(response.headers.get('Content-Type') ?? '').startsWith('text/html')) return response;
+  let html = await response.text();
+  // In the head, so ga.js runs before the page's own modules report events.
+  if (ga) { const loader = `<script type="module" src="/ga.js" data-ga-id="${ga}"></script>`; html = html.includes('</head>') ? html.replace('</head>', `${loader}\n</head>`) : loader + html; }
+  if (!beacon) return htmlResponse(html, response.headers);
   const tag = `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${env.WEB_ANALYTICS_TOKEN}"}'></script>`;
-  const headers = new Headers(response.headers);
+  return htmlResponse(html.includes('</body>') ? html.replace('</body>', `${tag}\n</body>`) : html + tag, response.headers);
+}
+
+function htmlResponse(html, original) {
+  const headers = new Headers(original);
   headers.delete('Content-Length'); headers.delete('ETag');
-  return new Response(html.includes('</body>') ? html.replace('</body>', `${tag}\n</body>`) : html + tag, { status: 200, headers });
+  return new Response(html, { status: 200, headers });
 }
