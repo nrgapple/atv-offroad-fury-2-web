@@ -62,6 +62,8 @@ The report covers daily activity, sessions by device and entry, rides by mode, r
 
 ## Google Analytics 4
 
+The property is **Fury Remastered** (`properties/566333482`, measurement ID `G-20H6T7D5GJ`) in the historic-borders GA account; the `analytics-mcp` service account is an Editor on it, so the analytics MCP server and `tools/ga_setup.py --token-file` (a token from `gcloud auth print-access-token --scopes=https://www.googleapis.com/auth/analytics.edit` for that service account) both work without a browser sign-in. Google blocks gcloud's default OAuth client for Analytics scopes.
+
 With `GA_MEASUREMENT_ID` (a public `G-…` ID) in `wrangler.jsonc` `vars`, the Worker adds `<script type="module" src="/ga.js" data-ga-id="G-…">` to the head of every HTML page and allows `https://www.googletagmanager.com`, `https://*.google-analytics.com` and `https://*.analytics.google.com` in the CSP. Without it, the HTML and CSP stay unchanged.
 
 - `web/ga.js` loads gtag.js only when `analyticsAllowed()` passes, so automated browsers, Do Not Track, Global Privacy Control, `?stats=off` devices and local hosts send nothing to Google either. Unlike the Cloudflare layers, GA4 sets its own first-party `_ga` cookies and Google receives the visitor's IP address for its own (truncated) geolocation. The owner's `ANALYTICS_EXCLUDED_IPS` applies only to the Worker; use `?stats=off` on test devices.

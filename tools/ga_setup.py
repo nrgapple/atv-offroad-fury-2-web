@@ -25,7 +25,7 @@ SITE = 'https://furyremastered.com'
 
 # Event parameters sent by web/analytics.js (normalizeEvent) and web/ga.js.
 EVENT_DIMENSIONS = {
-    'entry': 'Entry (link or menu)', 'mode': 'Game mode', 'activity': 'Activity', 'map': 'Venue',
+    'entry': 'Entry', 'mode': 'Game mode', 'activity': 'Activity', 'map': 'Venue',
     'vehicle': 'Vehicle', 'quad': 'Machine', 'device': 'Input device', 'display': 'Display mode',
 }
 USER_DIMENSIONS = {'device_kind': 'Device kind', 'display_mode': 'Installed app or browser'}
